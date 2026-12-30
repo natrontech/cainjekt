@@ -63,34 +63,24 @@ kubectl create configmap cainjekt-ca-bundle \
 
 **Note**: The ConfigMap is not included in the kustomization by default. You must create it separately with your actual CA bundle.
 
-### 4. Deploy using kubectl
+### 4. Deploy using kustomize
 
 ```bash
-# Deploy the manifests
-kubectl apply -f rbac.yaml
-kubectl apply -f daemonset.yaml
-```
-
-### 5. Deploy using kustomize
-
-```bash
-# Create ConfigMap first
-kubectl create configmap cainjekt-ca-bundle \
-  --from-file=ca-bundle.pem=/path/to/your/ca-bundle.pem \
-  --namespace=kube-system
-
-# Then apply kustomization
 kubectl apply -k .
 ```
 
-### 6. Deploy using the deployment script
+Don't apply `daemonset.yaml` on its own: `kustomization.yaml` sets the registry and tag of its images.
 
-The script handles ConfigMap creation automatically:
+### Or: use the deployment script
+
+The script does steps 3 and 4:
 
 ```bash
 cd deploy/kubernetes
-./deploy.sh --ca-file /path/to/ca-bundle.pem
+./deploy.sh --ca-file /path/to/ca-bundle.pem --image-tag 1.0.0
 ```
+
+Without `--image-tag` it uses the tags in `kustomization.yaml`.
 
 ## Verify Installation
 
@@ -272,12 +262,5 @@ resources:
 
 ```bash
 kubectl delete -k .
-```
-
-Or individually:
-
-```bash
-kubectl delete -f daemonset.yaml
-kubectl delete -f configmap.yaml
-kubectl delete -f rbac.yaml
+kubectl delete configmap cainjekt-ca-bundle --namespace=kube-system
 ```
