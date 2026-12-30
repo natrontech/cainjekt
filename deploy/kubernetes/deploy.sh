@@ -10,7 +10,7 @@ NC='\033[0m' # No Color
 
 # Default values
 CA_FILE=""
-IMAGE_TAG="latest"
+IMAGE_TAG=""
 NAMESPACE="kube-system"
 
 # Parse arguments
@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
       echo ""
       echo "Options:"
       echo "  --ca-file FILE      Path to CA bundle file (required)"
-      echo "  --image-tag TAG     Container image tag (default: latest)"
+      echo "  --image-tag TAG     Container image tag (default: the one in kustomization.yaml)"
       echo "  --namespace NS      Kubernetes namespace (default: kube-system)"
       echo "  -h, --help          Show this help message"
       exit 0
@@ -69,13 +69,17 @@ kubectl create configmap cainjekt-ca-bundle \
   --namespace="$NAMESPACE" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# Apply RBAC
-echo -e "${YELLOW}Applying RBAC resources...${NC}"
-kubectl apply -f rbac.yaml
-
-# Apply DaemonSet
-echo -e "${YELLOW}Deploying DaemonSet...${NC}"
-kubectl apply -f daemonset.yaml
+# Deploy a copy of the kustomization with the given namespace and image tag
+echo -e "${YELLOW}Deploying RBAC and DaemonSet...${NC}"
+WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$WORK_DIR"' EXIT
+cp rbac.yaml daemonset.yaml "$WORK_DIR"
+EDITS=(-e "s|^namespace: .*|namespace: $NAMESPACE|")
+if [ -n "$IMAGE_TAG" ]; then
+  EDITS+=(-e "s|newTag: .*|newTag: \"$IMAGE_TAG\"|")
+fi
+sed "${EDITS[@]}" kustomization.yaml > "$WORK_DIR/kustomization.yaml"
+kubectl apply -k "$WORK_DIR"
 
 # Wait for DaemonSet to be ready
 echo -e "${YELLOW}Waiting for DaemonSet to be ready...${NC}"

@@ -33,7 +33,8 @@ func TestE2E_ManifestDeployment(t *testing.T) {
 
 	// Build and load image to kind
 	t.Log("Building Docker image and loading to kind cluster...")
-	runCmd(t, 5*time.Minute, "make", "kind-load", "CLUSTER_NAME="+clusterName)
+	runCmd(t, 5*time.Minute, "make", "kind-load", "CLUSTER_NAME="+clusterName,
+		"IMAGE_NAME=ghcr.io/natrontech/cainjekt", "IMAGE_TAG=e2e")
 
 	// Create test CA bundle
 	caPath := writeTestCABundle(t)
@@ -41,55 +42,23 @@ func TestE2E_ManifestDeployment(t *testing.T) {
 		_ = os.Remove(caPath)
 	})
 
-	// Create ConfigMap with CA bundle
-	t.Log("Creating ConfigMap with CA bundle...")
-	runCmd(t, 30*time.Second, "kubectl", "create", "configmap", "cainjekt-ca-bundle",
-		"--from-file=ca-bundle.pem="+caPath,
-		"--namespace=kube-system",
-		"--dry-run=client", "-o", "yaml")
-
-	// Apply ConfigMap
-	runCmd(t, 30*time.Second, "kubectl", "create", "configmap", "cainjekt-ca-bundle",
-		"--from-file=ca-bundle.pem="+caPath,
-		"--namespace=kube-system")
+	// Deploy the way the docs say, with the published image names
+	t.Log("Deploying cainjekt using deploy.sh...")
+	manifestDir := filepath.Join(mustGetProjectRoot(t), "deploy", "kubernetes")
 	t.Cleanup(func() {
 		_ = tryCmd(30*time.Second, "kubectl", "delete", "configmap", "cainjekt-ca-bundle", "-n", "kube-system")
 	})
-
-	// Deploy using kustomize with local image
-	t.Log("Deploying cainjekt using kustomize...")
-	manifestDir := filepath.Join(mustGetProjectRoot(t), "deploy", "kubernetes")
-
-	// Create a temporary kustomization that uses the local image
-	tmpKustomizeDir := t.TempDir()
-	runCmd(t, 30*time.Second, "cp", "-r", manifestDir+"/.", tmpKustomizeDir)
-
-	// Update kustomization to use local image
-	kustomizationContent := `apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-
-namespace: kube-system
-
-resources:
-- rbac.yaml
-- daemonset.yaml
-
-images:
-- name: cainjekt
-  newName: cainjekt
-  newTag: latest
-`
-	if err := os.WriteFile(filepath.Join(tmpKustomizeDir, "kustomization.yaml"), []byte(kustomizationContent), 0644); err != nil {
-		t.Fatalf("failed to write kustomization.yaml: %v", err)
-	}
-
-	runCmd(t, 1*time.Minute, "kubectl", "apply", "-k", tmpKustomizeDir)
-	manifestDir = tmpKustomizeDir
-
 	t.Cleanup(func() {
 		t.Log("Cleaning up cainjekt deployment...")
 		_ = tryCmd(1*time.Minute, "kubectl", "delete", "-k", manifestDir)
 	})
+	runCmd(t, 3*time.Minute, "bash", "-c", `cd "$0" && ./deploy.sh --ca-file "$1" --image-tag e2e`, manifestDir, caPath)
+
+	images := runCmd(t, 30*time.Second, "kubectl", "get", "daemonset", "cainjekt", "-n", "kube-system",
+		"-o", "jsonpath={.spec.template.spec.initContainers[*].image} {.spec.template.spec.containers[*].image}")
+	if want := "ghcr.io/natrontech/cainjekt-installer:e2e ghcr.io/natrontech/cainjekt:e2e"; strings.TrimSpace(images) != want {
+		t.Fatalf("deployed images = %q, want %q", images, want)
+	}
 
 	// Wait for DaemonSet to be ready
 	t.Log("Waiting for DaemonSet to be ready...")

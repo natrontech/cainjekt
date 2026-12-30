@@ -58,6 +58,10 @@ jobs:
             --set grafanaDashboard.enabled=true \
             --set podDisruptionBudget.enabled=true
 
+      - name: Kustomize uses the published images
+        run: |
+          test "$(kubectl kustomize deploy/kubernetes | grep -cE 'image: ghcr.io/natrontech/cainjekt(-installer)?:')" = 2
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -11,3 +11,6 @@ images:
 - name: cainjekt
   newName: ghcr.io/natrontech/cainjekt
   newTag: latest
+- name: cainjekt-installer
+  newName: ghcr.io/natrontech/cainjekt-installer
+  newTag: latest

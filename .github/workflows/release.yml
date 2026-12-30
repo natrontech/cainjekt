@@ -144,7 +144,7 @@ jobs:
 
       - name: Extract version from tag
         id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
 
       - name: Create Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
@@ -176,6 +176,16 @@ jobs:
               --from-file=ca-bundle.pem=/path/to/ca-bundle.pem \
               --namespace=kube-system
 
-            kubectl apply -k https://github.com/natrontech/cainjekt/deploy/kubernetes?ref=${{ steps.version.outputs.VERSION }}
+            mkdir -p cainjekt
+            cat > cainjekt/kustomization.yaml <<EOF
+            resources:
+            - https://github.com/natrontech/cainjekt/deploy/kubernetes?ref=v${{ steps.version.outputs.VERSION }}
+            images:
+            - name: ghcr.io/natrontech/cainjekt
+              newTag: ${{ steps.version.outputs.VERSION }}
+            - name: ghcr.io/natrontech/cainjekt-installer
+              newTag: ${{ steps.version.outputs.VERSION }}
+            EOF
+            kubectl apply -k cainjekt
             ```
           generate_release_notes: true
