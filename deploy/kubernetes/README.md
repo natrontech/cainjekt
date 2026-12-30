@@ -42,8 +42,8 @@ The project provides pre-built container images on GitHub Container Registry:
 ```bash
 # Images are available at:
 # ghcr.io/natrontech/cainjekt:latest (latest main branch)
-# ghcr.io/natrontech/cainjekt:v1.0.0 (specific version)
-# ghcr.io/natrontech/cainjekt:main-<sha> (specific commit)
+# ghcr.io/natrontech/cainjekt:1.0.0 (specific version)
+# ghcr.io/natrontech/cainjekt:sha-<sha> (specific commit)
 
 # Supports both amd64 and arm64 architectures
 docker pull ghcr.io/natrontech/cainjekt:latest
