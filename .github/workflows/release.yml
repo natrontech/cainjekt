@@ -176,6 +176,16 @@ jobs:
               --from-file=ca-bundle.pem=/path/to/ca-bundle.pem \
               --namespace=kube-system
 
-            kubectl apply -k https://github.com/natrontech/cainjekt/deploy/kubernetes?ref=v${{ steps.version.outputs.VERSION }}
+            mkdir -p cainjekt
+            cat > cainjekt/kustomization.yaml <<EOF
+            resources:
+            - https://github.com/natrontech/cainjekt/deploy/kubernetes?ref=v${{ steps.version.outputs.VERSION }}
+            images:
+            - name: ghcr.io/natrontech/cainjekt
+              newTag: ${{ steps.version.outputs.VERSION }}
+            - name: ghcr.io/natrontech/cainjekt-installer
+              newTag: ${{ steps.version.outputs.VERSION }}
+            EOF
+            kubectl apply -k cainjekt
             ```
           generate_release_notes: true

@@ -200,8 +200,14 @@ Edit `kustomization.yaml` to use your own image registry:
 images:
 - name: cainjekt
   newName: your-registry.io/cainjekt
-  newTag: v1.0.0
+  newTag: 1.0.0
+- name: cainjekt-installer
+  newName: your-registry.io/cainjekt-installer
+  newTag: 1.0.0
 ```
+
+The default is `latest`. To pin a release, set both `newTag` values to its
+version without the leading `v`, or use the overlay from its release notes.
 
 ### Adjust Resource Limits
 
